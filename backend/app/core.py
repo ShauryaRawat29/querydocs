@@ -1,20 +1,16 @@
 from __future__ import annotations
 
+import io
 import os
 import pickle
 import re
-import io
 from dataclasses import dataclass
-from typing import TYPE_CHECKING
 
+import httpx
 import numpy as np
 from sentence_transformers import SentenceTransformer
-import httpx
 
 from .config import settings
-
-if TYPE_CHECKING:
-    from .vectorstore import VectorStore
 
 
 @dataclass
@@ -99,24 +95,43 @@ class VectorStore:
 
     def load(self) -> bool:
         path = os.path.join(settings.index_path, "index.faiss")
-        if not os.path.exists(path):
+        meta_path = os.path.join(settings.index_path, "meta.pkl")
+        if not os.path.exists(path) or not os.path.exists(meta_path):
             return False
         import faiss
 
-        self._index = faiss.read_index(path)
-        with open(os.path.join(settings.index_path, "meta.pkl"), "rb") as f:
-            self._metas = pickle.load(f)
+        try:
+            index = faiss.read_index(path)
+            with open(meta_path, "rb") as f:
+                metas = pickle.load(f)
+        except (OSError, RuntimeError, pickle.UnpicklingError, EOFError, ModuleNotFoundError, AttributeError):
+            # A stale or corrupted cache must not take the app down; re-ingest overwrites it.
+            return False
+        self._index = index
+        self._metas = metas
         return True
 
 
 def extract_text(file) -> str:
     raw = file.file.read()
-    if file.filename and file.filename.endswith(".pdf"):
+    filename = (file.filename or "").lower()
+    if filename.endswith(".pdf"):
         from pypdf import PdfReader
 
         reader = PdfReader(io.BytesIO(raw))
         return "\n".join(page.extract_text() or "" for page in reader.pages)
-    return raw.decode("utf-8", errors="replace")
+    if filename.endswith(".docx"):
+        from docx import Document
+
+        document = Document(io.BytesIO(raw))
+        parts = [p.text for p in document.paragraphs if p.text]
+        for table in document.tables:
+            for row in table.rows:
+                parts.extend(cell.text for cell in row.cells if cell.text)
+        return "\n".join(parts)
+    if filename.endswith((".txt", ".md", ".markdown")):
+        return raw.decode("utf-8", errors="replace")
+    raise ValueError("Unsupported file type. Upload a PDF, DOCX, TXT, or MD file.")
 
 
 def llm_provider() -> str | None:

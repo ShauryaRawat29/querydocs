@@ -15,9 +15,6 @@ frontend/.next/
 frontend/out/
 frontend/*.local
 
-# Local dev helpers
-smoke_test.py
-
 # OS / editor
 .DS_Store
 *.log

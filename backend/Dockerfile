@@ -2,10 +2,10 @@ FROM python:3.12-slim
 
 WORKDIR /app
 
-# Install Python deps + a CPU-only torch (kept lightweight for CPU inference).
+# Install a CPU-only torch first so sentence-transformers does not pull the CUDA build.
 COPY backend/requirements.txt .
-RUN pip install --no-cache-dir -r requirements.txt && \
-    pip install --no-cache-dir torch --index-url https://download.pytorch.org/whl/cpu
+RUN pip install --no-cache-dir torch --index-url https://download.pytorch.org/whl/cpu && \
+    pip install --no-cache-dir -r requirements.txt
 
 # Copy only the app package + env, so uvicorn can import `app.main`.
 COPY backend/.env.example /app/.env.example

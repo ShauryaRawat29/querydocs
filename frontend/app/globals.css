@@ -82,3 +82,8 @@ h2 { font-size: 1.1rem; font-weight: 600; margin: 0 0 8px; color: var(--ink); }
 }
 
 .chat-form { display: flex; gap: 8px; margin-top: 10px; }
+
+/* retrieved passages */
+.sources { margin-top: 8px; font-size: 0.8rem; color: var(--muted); }
+.sources summary { cursor: pointer; }
+.sources ul { margin: 6px 0 0; padding-left: 18px; }

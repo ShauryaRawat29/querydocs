@@ -17,9 +17,14 @@ export default function Chat() {
         body: JSON.stringify({ question: q }),
       });
       const data = await res.json();
+      if (!res.ok) throw new Error(data.detail || "Query failed");
       setMessages((m) => [
         ...m,
-        { role: "assistant", content: data.answer || "No answer returned." },
+        {
+          role: "assistant",
+          content: data.answer || "No answer returned.",
+          sources: data.sources || [],
+        },
       ]);
     } catch (e) {
       setMessages((m) => [
@@ -47,6 +52,18 @@ export default function Chat() {
             className={m.role === "user" ? "bubble user" : "bubble assistant"}
           >
             {m.content}
+            {m.sources?.length > 0 && (
+              <details className="sources">
+                <summary>
+                  {m.sources.length} source{m.sources.length > 1 ? "s" : ""}
+                </summary>
+                <ul>
+                  {m.sources.map((s, j) => (
+                    <li key={j}>{s}</li>
+                  ))}
+                </ul>
+              </details>
+            )}
           </div>
         ))}
         {loading && <div className="bubble assistant">Thinking…</div>}
