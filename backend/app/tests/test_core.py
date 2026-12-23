@@ -51,8 +51,6 @@ def test_load_ignores_corrupt_cache(tmp_path, monkeypatch):
     monkeypatch.setattr(settings, "index_path", str(tmp_path))
     (tmp_path / "index.faiss").write_bytes(b"not an index")
     (tmp_path / "meta.pkl").write_bytes(b"not a pickle")
-    store = VectorStore.__new__(VectorStore)
-    store._index = None
-    store._metas = []
+    store = VectorStore()
 
     assert store.load() is False

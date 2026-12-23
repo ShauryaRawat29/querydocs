@@ -1,5 +1,7 @@
 # QueryDocs
 
+**Stage:** Maintain
+
 > AI/RAG document Q&A — upload a PDF, DOCX, TXT, or MD file and ask grounded questions.
 > FastAPI backend + Next.js 15 (App Router, JavaScript) frontend. **Works with zero API keys.**
 
@@ -56,7 +58,7 @@ pytest
 python scripts/smoke.py
 ```
 
-Both write to the local FAISS index at `INDEX_PATH` (default `/tmp/querydocs/faiss_index`).
+Only `scripts/smoke.py` writes to the local FAISS index at `INDEX_PATH` (default `/tmp/querydocs/faiss_index`); the unit tests do not touch it. Re-running the smoke script appends the sample document again.
 
 ## API
 

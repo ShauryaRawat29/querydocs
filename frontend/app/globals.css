@@ -56,11 +56,6 @@ h2 { font-size: 1.1rem; font-weight: 600; margin: 0 0 8px; color: var(--ink); }
 }
 .btn:disabled { opacity: 0.5; cursor: not-allowed; }
 .btn:hover:not(:disabled) { filter: brightness(1.1); }
-.btn-ghost {
-  background: transparent;
-  color: var(--ink);
-  border: 1px solid var(--border);
-}
 
 /* chat */
 .chat-wrap { display: flex; flex-direction: column; height: 380px; }

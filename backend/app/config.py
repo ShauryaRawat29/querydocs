@@ -4,7 +4,6 @@ from pydantic_settings import BaseSettings
 
 
 class Settings(BaseSettings):
-    app_env: str = "development"
     groq_api_key: str | None = None
     openai_api_key: str | None = None
     embed_model: str = "sentence-transformers/all-MiniLM-L6-v2"

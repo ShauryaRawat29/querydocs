@@ -1,10 +1,9 @@
 from __future__ import annotations
 
 from fastapi import FastAPI, File, Form, HTTPException, UploadFile
-from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel
 
-from .core import RAG, VectorStore
+from .core import RAG, VectorStore, llm_provider
 
 
 class QueryRequest(BaseModel):
@@ -18,13 +17,6 @@ class QueryResponse(BaseModel):
 
 
 app = FastAPI(title="QueryDocs", version="0.1.0")
-app.add_middleware(
-    CORSMiddleware,
-    allow_origins=["*"],
-    allow_credentials=True,
-    allow_methods=["*"],
-    allow_headers=["*"],
-)
 
 
 def get_rag() -> RAG:
@@ -45,7 +37,6 @@ def get_rag() -> RAG:
 
 @app.get("/api/health")
 def health() -> dict:
-    from .core import llm_provider
     return {"ok": True, "provider": llm_provider()}
 
 
@@ -59,7 +50,7 @@ def ingest(title: str = Form(...), file: UploadFile = File(...)):  # noqa: B008
     return {
         "doc_id": result.doc_id,
         "chunks": result.chunks,
-        "title": result.title,
+        "title": result.doc_id,
     }
 
 

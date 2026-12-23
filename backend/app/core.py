@@ -6,6 +6,7 @@ import pickle
 import re
 from dataclasses import dataclass
 
+import faiss
 import httpx
 import numpy as np
 from sentence_transformers import SentenceTransformer
@@ -18,7 +19,6 @@ class DocChunk:
     doc_id: str
     chunk_index: int
     text: str
-    meta: dict | None = None
 
 
 _model: SentenceTransformer | None = None
@@ -56,16 +56,10 @@ class VectorStore:
     def __init__(self) -> None:
         self._index = None
         self._metas: list[DocChunk] = []
-        self._model = get_model()
-
-    def _import_faiss(self):
-        import faiss
-        return faiss
 
     def _ensure_index(self, dim: int) -> None:
         if self._index is not None:
             return
-        faiss = self._import_faiss()
         self._index = faiss.IndexIDMap(faiss.IndexFlatIP(dim))
 
     def add(self, chunks: list[DocChunk], embeddings: list[list[float]]) -> None:
@@ -73,13 +67,12 @@ class VectorStore:
         self._ensure_index(dim)
         vectors = np.array(embeddings, dtype="float32")
         self._index.add_with_ids(vectors, np.arange(len(self._metas), len(self._metas) + len(chunks)))
-        for i, chunk in enumerate(chunks):
-            self._metas.append(DocChunk(chunk.doc_id, chunk.chunk_index, chunk.text, chunk.meta))
+        for chunk in chunks:
+            self._metas.append(DocChunk(chunk.doc_id, chunk.chunk_index, chunk.text))
 
     def search(self, query_vec: list[float], k: int = 5) -> list[DocChunk]:
         if self._index is None:
             return []
-        self._import_faiss()
         k = min(k, len(self._metas))
         _dist, idxs = self._index.search(np.array([query_vec], dtype="float32"), k)
         return [self._metas[i] for i in idxs[0] if i != -1]
@@ -88,7 +81,6 @@ class VectorStore:
         if self._index is None:
             return
         os.makedirs(settings.index_path, exist_ok=True)
-        faiss = self._import_faiss()
         faiss.write_index(self._index, os.path.join(settings.index_path, "index.faiss"))
         with open(os.path.join(settings.index_path, "meta.pkl"), "wb") as f:
             pickle.dump(self._metas, f)
@@ -98,8 +90,6 @@ class VectorStore:
         meta_path = os.path.join(settings.index_path, "meta.pkl")
         if not os.path.exists(path) or not os.path.exists(meta_path):
             return False
-        import faiss
-
         try:
             index = faiss.read_index(path)
             with open(meta_path, "rb") as f:
@@ -145,39 +135,33 @@ def llm_provider() -> str | None:
 def llm_answer(query: str, context: str) -> str:
     provider = llm_provider()
     if provider == "groq":
-        return _groq(query, context)
+        return _chat(
+            "https://api.groq.com/openai/v1/chat/completions",
+            settings.groq_api_key or "",
+            "llama3-8b-8192",
+            query,
+            context,
+        )
     if provider == "openai":
-        return _openai(query, context)
+        return _chat(
+            "https://api.openai.com/v1/chat/completions",
+            settings.openai_api_key or "",
+            "gpt-4o-mini",
+            query,
+            context,
+        )
     return context[:1200] or "Could not find an answer in the provided documents."
 
 
-def _groq(query: str, context: str) -> str:
+def _chat(url: str, api_key: str, model: str, query: str, context: str) -> str:
     sys = "You are a helpful assistant that answers ONLY from the provided context."
     prompt = f"Context:\n{context}\n\nQuestion: {query}"
     with httpx.Client(timeout=30) as client:
         r = client.post(
-            "https://api.groq.com/openai/v1/chat/completions",
-            headers={"Authorization": f"Bearer {settings.groq_api_key}"},
+            url,
+            headers={"Authorization": f"Bearer {api_key}"},
             json={
-                "model": "llama3-8b-8192",
-                "messages": [{"role": "system", "content": sys}, {"role": "user", "content": prompt}],
-                "temperature": 0.2,
-                "max_tokens": 512,
-            },
-        )
-        r.raise_for_status()
-        return r.json()["choices"][0]["message"]["content"]
-
-
-def _openai(query: str, context: str) -> str:
-    sys = "You are a helpful assistant that answers ONLY from the provided context."
-    prompt = f"Context:\n{context}\n\nQuestion: {query}"
-    with httpx.Client(timeout=30) as client:
-        r = client.post(
-            "https://api.openai.com/v1/chat/completions",
-            headers={"Authorization": f"Bearer {settings.openai_api_key}"},
-            json={
-                "model": "gpt-4o-mini",
+                "model": model,
                 "messages": [{"role": "system", "content": sys}, {"role": "user", "content": prompt}],
                 "temperature": 0.2,
                 "max_tokens": 512,
@@ -191,7 +175,6 @@ def _openai(query: str, context: str) -> str:
 class IngestResult:
     doc_id: str
     chunks: int
-    title: str
 
 
 @dataclass
@@ -216,7 +199,7 @@ class RAG:
         docs = [DocChunk(doc_id=title, chunk_index=i, text=c) for i, c in enumerate(chunks)]
         self.store.add(docs, embs)
         self.store.persist()
-        return IngestResult(doc_id=title, chunks=len(chunks), title=title)
+        return IngestResult(doc_id=title, chunks=len(chunks))
 
     def query(self, question: str) -> QueryResult:
         qvec = embed_text(question)

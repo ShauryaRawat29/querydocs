@@ -6,8 +6,6 @@ services:
     dockerfilePath: ./backend/Dockerfile
     healthCheckPath: /api/health
     envVars:
-      - key: APP_ENV
-        value: production
       - key: GROQ_API_KEY
         sync: false
       - key: OPENAI_API_KEY
